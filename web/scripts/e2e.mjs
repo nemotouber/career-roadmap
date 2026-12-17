@@ -14,7 +14,7 @@ const has = async (s) => (await p.locator(`text=${s}`).count()) > 0;
 
 console.log('공통 · 사이드바 · 테마');
 await go('/roadmap');
-await t('사이드바 → 현재 내 상황', async () => { await p.click('a.app-nav-item[href$="/dashboard"]'); await p.waitForURL('**/dashboard'); return has('역량 · 현재 vs 목표'); });
+await t('사이드바 → 현재 내 상황', async () => { await p.click('a.app-nav-item[href$="/dashboard"]'); await p.waitForURL('**/dashboard'); await p.waitForSelector('text=역량 · 현재 vs 목표'); return true; });
 await t('사이드바 → 목표 · 프로필', async () => { await p.click('a.app-nav-item[href$="/goal"]'); await p.waitForURL('**/goal'); await p.waitForSelector('text=내 프로필'); return true; });
 await t('사이드바 → 활동 관리', async () => { await p.click('a.app-nav-item[href$="/activities"]'); await p.waitForURL('**/activities'); await p.waitForSelector('text=역량별 근거 활동'); return true; });
 await t('사이드바 → 학기별 로드맵', async () => { await p.click('a.app-nav-item[href$="/roadmap"]'); await p.waitForURL('**/roadmap'); await p.waitForSelector('text=이 구간 목표'); return true; });
@@ -101,6 +101,23 @@ await t('+ 활동 추가 → 단계별 질문(활동명→유형 칩→기간→
 await t('새 활동 저장 → 목록 맨 앞에 추가', async () => { await p.click('button:has-text("✓ 저장")'); await p.waitForSelector('text=교내 해커톤'); return (await p.locator('article.cr-card h3').first().innerText()) === '교내 해커톤'; });
 await t('Notion · 파일에서 가져오기 칩', async () => { await p.click('button:has-text("+ 활동 추가")'); await p.click('button.chat-exp-trigger:has-text("Notion · 파일에서 가져오기")'); await p.waitForSelector('text=4 / 4 채움'); return (await p.inputValue('input[placeholder="예: 교내 창업 동아리 기획팀"]')) === '[예시] 교내 창업 동아리 기획팀'; });
 await t('취소 → 목록 복귀', async () => { await p.click('button:has-text("취소")'); return has('역량별 근거 활동'); });
+
+console.log('⑥ 경험 분석 · 직무 추천 (API 키 없이 규칙 기반)');
+await go('/analysis');
+await t('활동 관리 기록 포함 체크 → 활동만으로 분석', async () => {
+  await p.waitForSelector('input[aria-label="활동 관리에 저장한 활동도 함께 분석"]');
+  await p.click('button:has-text("✦ 분석하기")'); await p.waitForSelector('text=직무 우선 추천', { timeout: 20000 });
+  return has('활동 관리 ·'); });
+await t('직무 로드맵 → 목표로 설정 → 학기별 로드맵 다시 채움', async () => {
+  const job = (await p.locator('.cr-card:has-text("직무 우선 추천") span[style*="font-size: 15px"]').first().innerText()).trim();
+  await p.locator('button.cr-opt:has-text("목표로 설정")').first().click(); await p.waitForSelector('button.cr-opt:has-text("✓ 현재 목표")');
+  await go("/roadmap"); return (await has(job)) && (await p.locator(".cr-banner").count()) === 0; });
+await t('학기별 로드맵 → 직무 로드맵 보기 (같은 목표 직무)', async () => {
+  await p.click('button:has-text("직무 로드맵 보기")'); await p.waitForSelector('text=현재 목표 직무예요', { timeout: 20000 });
+  await p.click('button[aria-label="닫기"]'); return true; });
+await t('현재 내 상황 · 경험 분석 기준 특성 역량', async () => { await go('/dashboard'); return has('경험 분석(규칙) 기준'); });
+await t('진로 코파일럿 · 직무 추천이 분석 결과와 같음', async () => {
+  await go('/goal'); await p.click('button.chat-exp-trigger:has-text("내 경험에 맞는 직무 추천")'); await p.waitForSelector('text=경험 분석 결과에서'); return true; });
 
 console.log(`\n결과: ${pass} 통과 / ${fail} 실패 · 브라우저 오류 ${errors.length}건`);
 if (errors.length) console.log(errors.slice(0, 5).join('\n'));

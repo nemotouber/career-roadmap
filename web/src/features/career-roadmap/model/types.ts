@@ -35,6 +35,7 @@ export interface Competency { name: string; cur: Level; target: Level; w: number
 export interface Assessment {
   overall: number; position: string; stage: string;
   specs: { k: string; v: string }[]; comps: Competency[]; strengths: string[];
+  basis: string;              // 무엇을 기준으로 계산했는지 (경험 분석 · 활동 관리 기록 · 예시)
 }
 
 /* ── 학기별 로드맵 ────────────────────── */
@@ -53,6 +54,7 @@ export interface RoadmapDetail {
 export interface Roadmap {
   goal: string; hireTerm: string; selected: string;
   plan: RoadmapYear[]; doneItems: Record<string, boolean>;
+  filledFor: string;          // 이 계획을 채운 목표 직무 (goal 과 다르면 '다시 채우기' 안내)
 }
 
 /* ── 활동 관리 ────────────────────────── */

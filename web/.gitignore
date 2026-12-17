@@ -3,3 +3,8 @@ node_modules
 *.tsbuildinfo
 next-env.d.ts
 src/styles/tokens.css
+
+# 직무 로드맵 웹 조사 캐시 · API 키
+.data/
+.env*.local
+!.env.example

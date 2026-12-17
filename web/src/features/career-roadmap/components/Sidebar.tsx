@@ -6,6 +6,7 @@ import { Icon, Raw } from '@/shared/ui/Svg';
 import { FLAG } from '@/shared/ui/IconTile';
 
 const NAV_ICON: Record<string, React.ReactNode> = {
+  '/analysis': <Raw><path d="M4 2.5h7l3 3v10H4z" /><path d="M11 2.5v3h3" /><path d="M6.5 9.5h5M6.5 12.5h3.5" /></Raw>,
   '/goal': <Raw><circle cx="9" cy="9" r="6.5" /><circle cx="9" cy="9" r="3" /><path d="M9 9h.01" /></Raw>,
   '/dashboard': <Raw><circle cx="9" cy="7" r="2.6" /><path d="M9 16s-5-4.3-5-8.5a5 5 0 0 1 10 0C14 11.7 9 16 9 16z" /></Raw>,
   '/roadmap': <Icon d={FLAG} />,
