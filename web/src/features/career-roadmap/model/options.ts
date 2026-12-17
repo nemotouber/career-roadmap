@@ -2,6 +2,7 @@ import type { ItemKind } from './types';
 
 /* 화면 문구 · 선택지 (예시 데이터가 아니라 UI 구성 요소) */
 export const NAV = [
+  { href: '/analysis', title: '경험 분석 · 직무 추천' },
   { href: '/goal', title: '목표 · 프로필' },
   { href: '/dashboard', title: '현재 내 상황' },
   { href: '/roadmap', title: '학기별 로드맵' },
