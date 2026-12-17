@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { AppShell, Overlay } from '../components/AppShell';
+import { JobRoadmapDrawer } from '../components/JobRoadmapDrawer';
+import type { TraitScore } from '../model/analysis';
 import { careerApi } from '../api';
 import { useCareerData } from '../hooks/useCareerData';
 import { CHECK_PATH, IC, KIND, LEGEND, TERMS } from '../model/options';
@@ -26,7 +28,10 @@ export function RoadmapScreen() {
   const [rm, setRm] = useState<Roadmap | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
   const [detail, setDetail] = useState<RoadmapDetail | null>(null);
+  const [jobOpen, setJobOpen] = useState(false);
+  const [traits, setTraits] = useState<TraitScore[] | undefined>();
   useEffect(() => { if (loaded) setRm(loaded); }, [loaded]);
+  useEffect(() => { careerApi.getLastAnalysis().then((a) => setTraits(a?.traits)); }, []);
 
   useEffect(() => {                                  // 상세 서랍: 열릴 때 상세 불러오기, Esc 로 닫기
     if (!open) { setDetail(null); return; }
@@ -57,7 +62,9 @@ export function RoadmapScreen() {
   const doneCount = cell.items.filter((it) => isDone(it.title, past)).length;
 
   const drawerDone = open ? isDone(open.t, open.past) : false;
-  const overlay = open && (
+  /** 직무 로드맵을 닫을 때: 웹 조사로 학기 계획이 바뀌었을 수 있으니 다시 불러온다 */
+  const closeJob = async () => { setJobOpen(false); setRm(await careerApi.getRoadmap()); };
+  const overlay = jobOpen ? <JobRoadmapDrawer job={rm.goal} traits={traits} goal={rm.goal} onClose={closeJob} /> : open && (
     <Overlay>
       <div className="cr-scrim" onClick={() => setOpen(null)} />
       <aside className="cr-drawer" role="dialog" aria-modal="true" aria-label={`${open.t} 상세`}>
@@ -102,7 +109,10 @@ export function RoadmapScreen() {
       <div className="view active cr-view" style={{ maxWidth: 'none', gap: 14 }}>
         <div className="cr-head">
           <div className="view-head" style={{ margin: 0 }}><h1>학기별 로드맵</h1></div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Button variant="outline" onClick={() => setJobOpen(true)} title={`‘${rm.goal}’의 단계별 직무 로드맵 · 필요 특성 · 출처`}>직무 로드맵 보기</Button>
           <Button variant="outline" onClick={refill} title={`지금·앞으로 학기를 ‘${rm.goal}’에 맞춰 새로 채워요`}>✦ 다시 채우기</Button>
+          </div>
         </div>
 
         {stale && (

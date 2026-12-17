@@ -75,3 +75,11 @@ export interface JobRoadmapResult {
   sources: { title: string; url: string }[];
   warnings: string[];
 }
+
+/** 서버의 분석 방식 (API 키가 있으면 Claude) */
+export interface AnalysisMeta { ai: boolean; model: string; effort: string }
+export interface AnalyzeRequest {
+  files: File[]; text: string; myName: string;
+  rule?: boolean;             // 규칙 기반으로만
+  withActivities?: boolean;   // 활동 관리에 저장한 활동도 함께 분석
+}

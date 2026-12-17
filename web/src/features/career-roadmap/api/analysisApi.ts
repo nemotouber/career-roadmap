@@ -1,12 +1,10 @@
-import type { AnalysisResult, JobRoadmapResult, TraitScore } from '../model/analysis';
-import { loadRaw, save } from './session';
+import type { AnalysisMeta, AnalysisResult, JobRoadmapResult, TraitScore } from '../model/analysis';
 
-/** 경험 분석·직무 로드맵은 Next 서버의 /api 라우트가 처리한다 (Claude 호출과 키는 서버에만 있다) */
+/**
+ * 경험 분석·직무 로드맵의 서버 호출 (Next 서버 /api 라우트). Claude 호출과 키는 서버에만 있다.
+ * 화면은 이 파일을 직접 쓰지 않고 careerApi 를 거친다 — 저장·학기별 로드맵 연동은 mockCareerApi 가 맡는다.
+ */
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH || '';
-const KEY = 'cr.analysis';
-const JOB_RM = 'cr.jobRoadmaps';
-
-export interface Meta { ai: boolean; model: string; effort: string }
 
 async function call<T>(url: string, init: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${url}`, init);
@@ -15,30 +13,22 @@ async function call<T>(url: string, init: RequestInit): Promise<T> {
   return data as T;
 }
 
-export const analysisApi = {
-  getMeta: () => call<Meta>('/api/meta', { method: 'GET' }),
+export const analysisHttp = {
+  meta: () => call<AnalysisMeta>('/api/meta', { method: 'GET' }),
 
-  async analyze(req: { files: File[]; text: string; myName: string; rule?: boolean }): Promise<AnalysisResult> {
+  analyze(req: { files: File[]; text: string; myName: string; rule?: boolean; activities?: string }) {
     const fd = new FormData();
     req.files.forEach((f) => fd.append('files', f));
     fd.append('text', req.text);
     fd.append('myName', req.myName);
+    if (req.activities) fd.append('activities', req.activities);
     if (req.rule) fd.append('mode', 'rule');
-    const r = await call<AnalysisResult>('/api/analysis', { method: 'POST', body: fd });
-    save(KEY, r);
-    return r;
+    return call<AnalysisResult>('/api/analysis', { method: 'POST', body: fd });
   },
 
-  /** 이 탭에서 마지막으로 분석한 결과 */
-  last: () => loadRaw<AnalysisResult | null>(KEY, null),
-
-  /** 받은 직무 로드맵은 탭에 모아 둔다 — 학기별 로드맵을 다시 채울 때 이 직무 정보를 쓴다 */
-  async getJobRoadmap(job: string, traits?: TraitScore[], refresh = false): Promise<JobRoadmapResult> {
-    const r = await call<JobRoadmapResult>('/api/job-roadmap', {
+  jobRoadmap: (job: string, traits?: TraitScore[], refresh = false) =>
+    call<JobRoadmapResult>('/api/job-roadmap', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ job, refresh, traits: traits?.map((t) => ({ id: t.id, score: t.score })) }),
-    });
-    save(JOB_RM, { ...loadRaw<Record<string, JobRoadmapResult>>(JOB_RM, {}), [job]: r });
-    return r;
-  },
+    }),
 };

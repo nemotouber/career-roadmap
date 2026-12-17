@@ -59,6 +59,8 @@ export async function ingest(form: FormData): Promise<Ingested> {
 
   const pasted = String(form.get('text') ?? '').trim();
   if (pasted) texts.push({ name: '직접 입력', text: pasted, ...splitKakao(pasted, myName) });
+  const acts = String(form.get('activities') ?? '').trim();   // 활동 관리에 저장한 활동 (화면이 글로 바꿔 보낸다)
+  if (acts) texts.push({ name: '활동 관리', text: acts, kakao: false });
 
   for (const f of files) {
     if (f.size > LIMITS.fileBytes) throw new InputError(`'${f.name}'이(가) 10MB보다 커요. 나눠서 올려 주세요.`);

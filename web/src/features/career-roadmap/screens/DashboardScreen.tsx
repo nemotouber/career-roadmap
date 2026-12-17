@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { AppShell } from '../components/AppShell';
 import { careerApi } from '../api';
+import { readinessText } from '../knowledge/competency';
 import { useCareerData } from '../hooks/useCareerData';
 import { Button } from '@/shared/ui/Button';
 import { Card, CardHead } from '@/shared/ui/Card';
@@ -23,7 +24,7 @@ export function DashboardScreen() {
 
   const counts = [3, 2, 1, 0].map((g) => ({ ...GRADE(g), n: a.comps.filter((c) => GRADE(c.target - c.cur).label === GRADE(g).label).length }));
   const sorted = [...a.comps].sort((x, y) => (y.target - y.cur) - (x.target - x.cur));
-  const top = [...a.comps].sort((x, y) => (y.target - y.cur) * y.w - (x.target - x.cur) * x.w).slice(0, 3);
+  const top = a.comps.filter((c) => c.target > c.cur).sort((x, y) => (y.target - y.cur) * y.w - (x.target - x.cur) * x.w).slice(0, 3);
 
   return (
     <AppShell active="/dashboard" defaultOpen mainStyle={{ overflowY: 'auto' }}>
@@ -32,7 +33,8 @@ export function DashboardScreen() {
           <div className="view-head" style={{ margin: 0 }}><h1>현재 내 상황</h1></div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Chip tone="n">{profile.goalJob} 기준</Chip>
-            <Button variant="outline">✦ 다시 분석</Button>
+            <Chip tone="line">{a.basis}</Chip>
+            <Button variant="outline" href="/analysis">✦ 다시 분석</Button>
           </div>
         </div>
 
@@ -41,7 +43,7 @@ export function DashboardScreen() {
           <>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
               <ProgressRing value={a.overall} label={`준비도 ${a.overall}퍼센트`} />
-              <div>{label('준비도')}<div style={val}>목표까지 절반 전</div></div>
+              <div>{label('준비도')}<div style={val}>{readinessText(a.overall)}</div></div>
             </div>
             <Divider />
             <div>{label('지금 위치')}<div style={val}>{a.position}</div><div style={{ fontSize: 12, fontWeight: 700, color: 'var(--neutral-700)' }}>{a.stage}</div></div>
@@ -79,6 +81,7 @@ export function DashboardScreen() {
             {/* 먼저 채울 역량 */}
             <Card label="먼저 채울 역량">
               <CardHead title="먼저 채울 역량"><Link className="cr-link" href="/roadmap">로드맵 보기 →</Link></CardHead>
+              {top.length === 0 && <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--neutral-700)' }}>목표 직무에 필요한 수준은 모두 채웠어요. 로드맵의 실전 경험으로 근거를 더 쌓아 보세요.</div>}
               {top.map((c, i) => {
                 const g = GRADE(c.target - c.cur);
                 return (

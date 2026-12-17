@@ -1,10 +1,10 @@
 'use client';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { AppShell, Overlay } from '../components/AppShell';
+import { AppShell } from '../components/AppShell';
+import { JobRoadmapDrawer } from '../components/JobRoadmapDrawer';
 import { careerApi } from '../api';
-import { analysisApi, type Meta } from '../api/analysisApi';
 import { SAMPLE_EXPERIENCE } from '../knowledge/sample';
-import type { AnalysisResult, JobMatch, JobRoadmapResult, Priority } from '../model/analysis';
+import type { AnalysisMeta, AnalysisResult, JobMatch, Priority } from '../model/analysis';
 import { Button } from '@/shared/ui/Button';
 import { Card, CardHead } from '@/shared/ui/Card';
 import { Chip } from '@/shared/ui/Chip';
@@ -17,13 +17,12 @@ const PRIORITY: Record<Priority, { t: string; d: string; tone: '' | 'n' | 'hot' 
   2: { t: '2순위 · 준비 후 도전', d: '몇 달 채우면 도전할 수 있어요', tone: '' },
   3: { t: '3순위 · 탐색', d: '성향은 맞지만 경험이 더 필요해요', tone: 'line' },
 };
-const over = (t: string, s?: CSSProperties) => <div className="cr-over" style={s}>{t}</div>;
 const small: CSSProperties = { fontSize: 12.5, fontWeight: 600, color: 'var(--neutral-700)' };
 const strong: CSSProperties = { fontSize: 14, fontWeight: 800, color: 'var(--neutral-900)' };
 const fmtDate = (s: string) => new Date(s).toLocaleDateString('ko-KR');
 
 export function AnalysisScreen() {
-  const [meta, setMeta] = useState<Meta | null>(null);
+  const [meta, setMeta] = useState<AnalysisMeta | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [text, setText] = useState('');
   const [myName, setMyName] = useState('');
@@ -32,12 +31,15 @@ export function AnalysisScreen() {
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [goal, setGoal] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  const [actCount, setActCount] = useState(0);
+  const [withActs, setWithActs] = useState(true);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    analysisApi.getMeta().then(setMeta).catch(() => setMeta({ ai: false, model: '', effort: '' }));
-    setResult(analysisApi.last());
+    careerApi.getAnalysisMeta().then(setMeta).catch(() => setMeta({ ai: false, model: '', effort: '' }));
+    careerApi.getLastAnalysis().then(setResult);
     careerApi.getProfile().then((p) => setGoal(p.goalJob));
+    careerApi.listActivities().then((l) => setActCount(l.length));
   }, []);
 
   const addFiles = (list: FileList | null) => {
@@ -48,7 +50,7 @@ export function AnalysisScreen() {
   };
   const run = async (rule = false) => {
     setBusy(true); setError('');
-    try { setResult(await analysisApi.analyze({ files, text, myName, rule })); }
+    try { setResult(await careerApi.analyzeExperience({ files, text, myName, rule, withActivities: withActs && actCount > 0 })); }
     catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   };
@@ -59,12 +61,12 @@ export function AnalysisScreen() {
     setGoal(job);
   };
 
-  const canRun = !busy && (files.length > 0 || text.trim().length > 0);
+  const canRun = !busy && (files.length > 0 || text.trim().length > 0 || (withActs && actCount > 0));
   const modeLabel = !meta ? '' : meta.ai ? `AI 분석 · ${meta.model} · effort ${meta.effort}` : '규칙 기반 (API 키 없음)';
 
   return (
     <AppShell active="/analysis" defaultOpen goal={goal || undefined} mainStyle={{ overflowY: 'auto' }}
-      overlay={open && result && <RoadmapDrawer job={open} result={result} goal={goal} onGoal={chooseGoal} onClose={() => setOpen(null)} />}>
+      overlay={open && result && <JobRoadmapDrawer job={open} traits={result.traits} goal={goal} onGoal={chooseGoal} onClose={() => setOpen(null)} />}>
       <div className="view active cr-view" style={{ maxWidth: 920, gap: 14 }}>
         <div className="cr-head">
           <div className="view-head" style={{ margin: 0 }}><h1>경험 분석 · 직무 추천</h1></div>
@@ -106,6 +108,12 @@ export function AnalysisScreen() {
           <Field label="카톡 대화 속 내 이름 (선택)">
             <Input value={myName} onChange={(e) => setMyName(e.target.value)} placeholder="대화 로그를 올렸다면 내 이름을 적어 주세요. 내 메시지만 근거로 써요" />
           </Field>
+          {actCount > 0 && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, ...small, color: 'var(--neutral-900)', cursor: 'pointer' }}>
+              <input type="checkbox" checked={withActs} onChange={(e) => setWithActs(e.target.checked)} aria-label="활동 관리에 저장한 활동도 함께 분석" />
+              &lsquo;활동 관리&rsquo;에 저장한 활동 {actCount}개도 함께 분석하기
+            </label>
+          )}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
             <Button variant="outline" onClick={() => setText(SAMPLE_EXPERIENCE)}>예시로 채우기</Button>
             <span style={{ flex: 1 }} />
@@ -211,109 +219,5 @@ function JobRow({ j, goal, onOpen, onGoal }: { j: JobMatch; goal: string; onOpen
         </button>
       </div>
     </div>
-  );
-}
-
-function RoadmapDrawer({ job, result, goal, onGoal, onClose }: {
-  job: string; result: AnalysisResult; goal: string; onGoal: (job: string) => void; onClose: () => void;
-}) {
-  const [rm, setRm] = useState<JobRoadmapResult | null>(null);
-  const [err, setErr] = useState('');
-  const [loading, setLoading] = useState(true);
-  const mine = Object.fromEntries(result.traits.map((t) => [t.id, t.score])) as Record<string, number>;
-
-  const load = (refresh = false) => {
-    setLoading(true); setErr('');
-    analysisApi.getJobRoadmap(job, result.traits, refresh)
-      .then(setRm).catch((e) => setErr(e instanceof Error ? e.message : String(e))).finally(() => setLoading(false));
-  };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { load(); }, [job]);
-
-  return (
-    <Overlay>
-      <div className="cr-scrim" onClick={onClose} />
-      <aside className="cr-drawer" role="dialog" aria-modal="true" aria-label={`${job} 직무 로드맵`} style={{ overflowY: 'auto', width: 'min(560px, 100%)' }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              <Chip>직무 로드맵</Chip>
-              {rm && <Chip tone="n">{rm.family}</Chip>}
-              {rm && <Chip tone={rm.mode === 'web' ? 'hot' : 'line'}>{rm.mode === 'web' ? `웹 조사 · ${fmtDate(rm.fetchedAt)}` : '내장 정보'}</Chip>}
-            </div>
-            <h2 style={{ margin: '10px 0 0', fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--neutral-900)' }}>{job}</h2>
-          </div>
-          <button type="button" className="cr-icon-btn" aria-label="닫기" onClick={onClose}>✕</button>
-        </div>
-
-        {loading && <div style={small}>&lsquo;{job}&rsquo; 정보를 모으는 중이에요. 웹 조사는 직무마다 처음 한 번 1~3분 걸리고, 그다음부터는 저장된 결과를 바로 보여 줘요.</div>}
-        {err && <div className="cr-banner" role="alert" style={{ padding: '10px 12px' }}><span style={{ ...strong, fontSize: 13 }}>{err}</span></div>}
-
-        {rm && !loading && (
-          <>
-            <div style={{ padding: '12px 14px', borderRadius: 'var(--radius-sm)', background: 'var(--blue-50)' }}>
-              {over('하는 일')}<div style={{ ...strong, fontSize: 13.5, marginTop: 4, lineHeight: 1.55 }}>{rm.overview}</div>
-            </div>
-
-            {rm.traits.length > 0 && (
-              <div>
-                {over('이 직무의 특성 · 필요 수준과 내 점수')}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
-                  {rm.traits.map((t) => (
-                    <div key={t.id}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ ...strong, fontSize: 13, width: 110, flexShrink: 0 }}>{t.name}</span>
-                        <ProgressBar pct={(mine[t.id] ?? 0) * 20} mark={t.level * 20} thin label={`${t.name} 내 점수 ${mine[t.id] ?? 0}, 필요 ${t.level}`} style={{ flex: 1 }} />
-                        <span style={{ ...small, width: 64, textAlign: 'right' }}>{mine[t.id] ?? 0} / {t.level}</span>
-                      </div>
-                      <div style={{ ...small, fontSize: 12, marginTop: 2, paddingLeft: 118 }}>{t.why}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {rm.personal.length > 0 && (
-              <div>{over('나에게 맞춘 보완점')}<ul style={{ margin: '6px 0 0', paddingLeft: 18, ...small, color: 'var(--neutral-900)' }}>{rm.personal.map((p) => <li key={p}>{p}</li>)}</ul></div>
-            )}
-
-            {rm.stages.length > 0 && (
-              <div>
-                {over('단계별 로드맵')}
-                <ol style={{ listStyle: 'none', margin: '8px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {rm.stages.map((s) => (
-                    <li key={s.stage} style={{ padding: '10px 12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}><span style={{ ...strong, fontSize: 13.5 }}>{s.stage}</span><Chip tone="n">{s.period}</Chip></div>
-                      <div style={{ ...small, marginTop: 4 }}>{s.goal}</div>
-                      <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 12.5, fontWeight: 600, color: 'var(--neutral-900)' }}>{s.actions.map((a) => <li key={a}>{a}</li>)}</ul>
-                      <div style={{ ...small, marginTop: 6 }}>→ 결과물: {s.output}</div>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            )}
-
-            {rm.skills.length > 0 && <div>{over('핵심 기술·도구')}<div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{rm.skills.map((s) => <Chip key={s} tone="line">{s}</Chip>)}</div></div>}
-            {rm.certs.length > 0 && <div>{over('자격증')}<div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{rm.certs.map((s) => <Chip key={s} tone="n">{s}</Chip>)}</div></div>}
-            {rm.projects.length > 0 && <div>{over('해 볼 만한 경험')}<ul style={{ margin: '6px 0 0', paddingLeft: 18, ...small, color: 'var(--neutral-900)' }}>{rm.projects.map((p) => <li key={p}>{p}</li>)}</ul></div>}
-            {rm.hiring && <div>{over('채용 방식')}<div style={{ ...small, marginTop: 4 }}>{rm.hiring}</div></div>}
-
-            {rm.sources.length > 0 && (
-              <div>{over('출처 (웹 조사)')}
-                <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 12, fontWeight: 600 }}>
-                  {rm.sources.map((s) => <li key={s.url}><a className="cr-link" href={s.url} target="_blank" rel="noreferrer noopener">{s.title}</a></li>)}
-                </ul>
-              </div>
-            )}
-            {rm.warnings.length > 0 && <ul style={{ margin: 0, paddingLeft: 18, ...small }}>{rm.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
-          </>
-        )}
-
-        <div style={{ display: 'flex', gap: 8, marginTop: 'auto', paddingTop: 8 }}>
-          <Button variant="outline" disabled={loading} onClick={() => load(true)} style={{ flex: 1, justifyContent: 'center' }}>웹에서 다시 조사</Button>
-          <Button disabled={goal === job} onClick={() => onGoal(job)} style={{ flex: 1, justifyContent: 'center' }}>{goal === job ? '✓ 현재 목표' : '목표로 설정'}</Button>
-        </div>
-      </aside>
-    </Overlay>
   );
 }

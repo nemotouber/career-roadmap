@@ -35,6 +35,7 @@ export interface Competency { name: string; cur: Level; target: Level; w: number
 export interface Assessment {
   overall: number; position: string; stage: string;
   specs: { k: string; v: string }[]; comps: Competency[]; strengths: string[];
+  basis: string;              // 무엇을 기준으로 계산했는지 (경험 분석 · 활동 관리 기록 · 예시)
 }
 
 /* ── 학기별 로드맵 ────────────────────── */

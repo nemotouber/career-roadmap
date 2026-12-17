@@ -219,11 +219,30 @@ export const JOBS: JobInfo[] = [
   },
 ];
 
-export const findJob = (name: string) => {
-  const n = name.replace(/\s/g, '');
-  return JOBS.find((j) => j.job.replace(/\s/g, '') === n)
-    ?? JOBS.find((j) => j.job.replace(/\s/g, '').includes(n) || n.includes(j.job.replace(/\s|\(.*\)/g, '')));
+/** 다른 화면·예전 데이터에서 쓰던 이름 → 내장 직무 이름 */
+const ALIAS: Record<string, string> = {
+  서비스기획자: '서비스 기획자(PM)', 상품기획pm: '서비스 기획자(PM)', pm: '서비스 기획자(PM)', 기획자: '서비스 기획자(PM)',
+  uxui디자이너: 'UX/UI 디자이너', ux디자이너: 'UX/UI 디자이너', ui디자이너: 'UX/UI 디자이너',
+  ai머신러닝엔지니어: 'ML/AI 엔지니어', 머신러닝엔지니어: 'ML/AI 엔지니어', ai엔지니어: 'ML/AI 엔지니어', mlai엔지니어: 'ML/AI 엔지니어',
+  qa엔지니어: 'QA(품질 관리)', qa: 'QA(품질 관리)', 품질관리: 'QA(품질 관리)',
+  회계: '재무·회계', 재무: '재무·회계', 공기업사무: '공공기관 행정', 공무원: '공공기관 행정',
+  hr: '인사(HR)', 인사: '인사(HR)', 채용담당: '인사(HR)', pr: 'PR·홍보', 홍보: 'PR·홍보', 제휴: '제휴·파트너십',
+  sns마케터: '콘텐츠 마케터', 그로스마케터: '퍼포먼스 마케터',
 };
+/** 비교용 이름: 공백·가운뎃점·괄호·슬래시를 지우고 소문자로 */
+export const normJobName = (x: string) => x.replace(/[\s·・()\/]/g, '').toLowerCase();
+
+/** 이름(표기가 조금 달라도)으로 내장 직무를 찾는다 */
+export const findJob = (name: string): JobInfo | undefined => {
+  const n = normJobName(name);
+  if (!n) return undefined;
+  const alias = ALIAS[n];
+  return JOBS.find((j) => normJobName(j.job) === n)
+    ?? (alias ? JOBS.find((j) => j.job === alias) : undefined)
+    ?? JOBS.find((j) => { const m = normJobName(j.job.replace(/\(.*\)/, '')); return m.length >= 3 && (n.includes(m) || m.includes(n)); });
+};
+/** 내장 직무 이름으로 맞춘다 (없으면 그대로) */
+export const canonicalJob = (name: string) => findJob(name)?.job ?? name.trim();
 
 /** 내장 지식으로 4단계 로드맵을 만든다 (웹 조사를 못 할 때) */
 export function baseStages(j: JobInfo): RoadmapStage[] {

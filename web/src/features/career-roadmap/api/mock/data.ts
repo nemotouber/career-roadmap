@@ -33,8 +33,8 @@ export const RECS: Record<string, JobRec[]> = {
     { job: 'CRM 마케터', match: 80, why: '고객 데이터로 재구매를 늘려요' },
   ],
   people: [
-    { job: '제휴 · 파트너십', match: 86, why: '학회 · 서포터즈 협업 경험이 강점이에요' },
-    { job: 'PR · 홍보', match: 84, why: '브랜드 이야기를 밖으로 알리는 일이에요' },
+    { job: '제휴·파트너십', match: 86, why: '학회 · 서포터즈 협업 경험이 강점이에요' },
+    { job: 'PR·홍보', match: 84, why: '브랜드 이야기를 밖으로 알리는 일이에요' },
     { job: 'B2B 영업', match: 78, why: '사람을 만나 성과를 내는 일이에요' },
   ],
 };
