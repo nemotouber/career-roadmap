@@ -45,6 +45,8 @@ export function RoadmapScreen() {
     careerApi.setItemDone(title, done);
   };
   const pick = (key: string) => { setRm({ ...rm, selected: key }); careerApi.setRoadmapSelected(key); };
+  const refill = async () => { await careerApi.markRoadmapFilled(); setRm(await careerApi.getRoadmap()); setOpen(null); };
+  const stale = rm.filledFor !== rm.goal;
 
   let total = 0, doneN = 0, left = 0;
   rm.plan.forEach((y) => y.cells.forEach((c) => { total += c.items.length; if (c.st === 'done') doneN += c.items.length; else left += 1; }));
@@ -100,8 +102,17 @@ export function RoadmapScreen() {
       <div className="view active cr-view" style={{ maxWidth: 'none', gap: 14 }}>
         <div className="cr-head">
           <div className="view-head" style={{ margin: 0 }}><h1>학기별 로드맵</h1></div>
-          <Button variant="outline">✦ 다시 채우기</Button>
+          <Button variant="outline" onClick={refill} title={`지금·앞으로 학기를 ‘${rm.goal}’에 맞춰 새로 채워요`}>✦ 다시 채우기</Button>
         </div>
+
+        {stale && (
+          <div className="cr-banner" role="status" style={{ padding: '10px 12px' }}>
+            <span style={{ flex: 1, fontSize: 13, fontWeight: 700, color: 'var(--neutral-900)' }}>
+              목표가 ‘{rm.goal}’(으)로 바뀌었어요. 지금 계획은 ‘{rm.filledFor}’ 기준이에요. 지난 학기는 그대로 두고 앞으로의 학기를 새로 채울까요?
+            </span>
+            <Button onClick={refill}>✦ ‘{rm.goal}’로 다시 채우기</Button>
+          </div>
+        )}
 
         {/* 목표 */}
         <Card label="목표" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 28, padding: '14px 20px' }}>

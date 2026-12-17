@@ -52,8 +52,10 @@ export function AnalysisScreen() {
     catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   };
+  /** 목표를 바꾸면 학기별 로드맵도 이 직무로 바로 다시 채운다 */
   const chooseGoal = async (job: string) => {
     await careerApi.saveProfile({ goalJob: job, undecided: false });
+    await careerApi.markRoadmapFilled();
     setGoal(job);
   };
 

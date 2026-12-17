@@ -53,6 +53,7 @@ export interface RoadmapDetail {
 export interface Roadmap {
   goal: string; hireTerm: string; selected: string;
   plan: RoadmapYear[]; doneItems: Record<string, boolean>;
+  filledFor: string;          // 이 계획을 채운 목표 직무 (goal 과 다르면 '다시 채우기' 안내)
 }
 
 /* ── 활동 관리 ────────────────────────── */

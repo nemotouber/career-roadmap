@@ -2,12 +2,14 @@ import type { CareerApi } from '../CareerApi';
 import type { Activity, Assessment, ChatReply, ImportedActivity, Profile, Roadmap } from '../../model/types';
 import { KIND, TERMS } from '../../model/options';
 import { load, loadRaw, save } from '../session';
+import { buildSemesterPlan, type GeneratedPlan } from '../../knowledge/semesterPlan';
+import type { JobRoadmapResult } from '../../model/analysis';
 import {
   ACTS, CHAT_EX, COMPS, DEFAULT_DONE, DEFAULT_PROFILE, DEFAULT_SELECTED, DETAIL, GENERIC_DETAIL,
   GOAL_REPLIES, IMPORT_EX, PLAN, RECS, SRC,
 } from './data';
 
-const K = { profile: 'cr.profile', acts: 'cr.acts', rm: 'cr.roadmap' };
+const K = { profile: 'cr.profile', acts: 'cr.acts', rm: 'cr.roadmap', plan: 'cr.plan', jobRm: 'cr.jobRoadmaps' };
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const GUESS = (t: string) =>
   /공모전|대회/.test(t) ? '공모전' : /인턴/.test(t) ? '인턴십' : /프로젝트|팀플/.test(t) ? '프로젝트'
@@ -16,6 +18,8 @@ const shortCert = (n: string) => n.replace('컴퓨터활용능력', '컴활');
 const shortIndustry = (i: string) => i.split(' · ')[0];
 
 const acts = () => loadRaw<Activity[]>(K.acts, ACTS);
+/** 목표 직무로 다시 채운 학기 계획. 없으면 시안의 예시 계획(PLAN, 브랜드 마케터) */
+const savedPlan = () => loadRaw<GeneratedPlan | null>(K.plan, null);
 const rmState = () => loadRaw<{ selected: string; doneItems: Record<string, boolean> }>(K.rm, { selected: DEFAULT_SELECTED, doneItems: DEFAULT_DONE });
 
 export const mockCareerApi: CareerApi = {
@@ -102,13 +106,22 @@ export const mockCareerApi: CareerApi = {
   async getRoadmap(): Promise<Roadmap> {
     const p = load<Profile>(K.profile, DEFAULT_PROFILE);
     const st = rmState();
-    return { goal: p.goalJob, hireTerm: p.timing, selected: st.selected, plan: PLAN, doneItems: st.doneItems };
+    const g = savedPlan();
+    return {
+      goal: p.goalJob, hireTerm: p.timing, selected: st.selected, plan: g?.plan ?? PLAN, doneItems: st.doneItems,
+      filledFor: g?.job ?? DEFAULT_PROFILE.goalJob,
+    };
   },
-  async getRoadmapItem(title, kind) { return DETAIL[title] ?? GENERIC_DETAIL(title, KIND[kind]); },
+  async getRoadmapItem(title, kind) { return savedPlan()?.details[title] ?? DETAIL[title] ?? GENERIC_DETAIL(title, KIND[kind]); },
   async setRoadmapSelected(key) { save(K.rm, { ...rmState(), selected: key }); },
   async setItemDone(title, done) { const st = rmState(); save(K.rm, { ...st, doneItems: { ...st.doneItems, [title]: done } }); },
+  /** 목표 직무로 지금·앞으로 학기를 다시 채운다 (직무 로드맵을 웹 조사해 둔 직무면 그 결과를 쓴다) */
   async markRoadmapFilled() {
     const p = load<Profile>(K.profile, DEFAULT_PROFILE);
+    const web = loadRaw<Record<string, JobRoadmapResult>>(K.jobRm, {})[p.goalJob];
+    if (p.goalJob === DEFAULT_PROFILE.goalJob && !web) save(K.plan, null);           // 시안의 원래 목표로 돌아오면 원래 예시 계획
+    else save(K.plan, buildSemesterPlan(p.goalJob, PLAN, p.timing, web));
+    save(K.rm, { ...rmState(), selected: DEFAULT_SELECTED });
     save(K.profile, { ...p, baselineJob: p.goalJob });
   },
 
